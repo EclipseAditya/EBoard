@@ -1,0 +1,272 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="@color/keyboard_background_dark">
+
+    <!-- E2E Compose Area (toggleable) -->
+    <LinearLayout
+        android:id="@+id/compose_area"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:background="@drawable/compose_background"
+        android:padding="12dp"
+        android:visibility="visible">
+
+        <!-- Toggle Row -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingBottom="8dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="🔒 E2E Mode"
+                android:textColor="@color/compose_text_dark"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <Switch
+                android:id="@+id/e2e_toggle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checked="true" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/divider_color_dark"
+            android:layout_marginBottom="8dp" />
+
+        <TextView
+            android:id="@+id/compose_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Composing encrypted message:"
+            android:textColor="#888888"
+            android:textSize="11sp"
+            android:paddingBottom="4dp" />
+
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="80dp"
+            android:background="#0D0D0D"
+            android:padding="8dp">
+            
+            <TextView
+                android:id="@+id/compose_text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text=""
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:hint="Type your message here..."
+                android:textColorHint="#666666" />
+        </ScrollView>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="8dp">
+
+            <Button
+                android:id="@+id/btn_send_encrypted"
+                android:layout_width="0dp"
+                android:layout_height="42dp"
+                android:layout_weight="1"
+                android:text="🔐 Send Encrypted"
+                android:textSize="13sp"
+                android:background="@drawable/button_background"
+                android:textColor="#FFFFFF" />
+
+            <Button
+                android:id="@+id/btn_clear"
+                android:layout_width="0dp"
+                android:layout_height="42dp"
+                android:layout_weight="0.6"
+                android:layout_marginStart="6dp"
+                android:text="Clear"
+                android:textSize="13sp"
+                android:background="@drawable/button_outline"
+                android:textColor="@color/compose_text_dark" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Number Row -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="46dp"
+        android:orientation="horizontal"
+        android:paddingTop="6dp"
+        android:paddingStart="3dp"
+        android:paddingEnd="3dp">
+        
+        <Button android:id="@+id/key_num_1" style="@style/KeyButton" android:text="1" />
+        <Button android:id="@+id/key_num_2" style="@style/KeyButton" android:text="2" />
+        <Button android:id="@+id/key_num_3" style="@style/KeyButton" android:text="3" />
+        <Button android:id="@+id/key_num_4" style="@style/KeyButton" android:text="4" />
+        <Button android:id="@+id/key_num_5" style="@style/KeyButton" android:text="5" />
+        <Button android:id="@+id/key_num_6" style="@style/KeyButton" android:text="6" />
+        <Button android:id="@+id/key_num_7" style="@style/KeyButton" android:text="7" />
+        <Button android:id="@+id/key_num_8" style="@style/KeyButton" android:text="8" />
+        <Button android:id="@+id/key_num_9" style="@style/KeyButton" android:text="9" />
+        <Button android:id="@+id/key_num_0" style="@style/KeyButton" android:text="0" />
+    </LinearLayout>
+
+    <!-- First Row: Q-P -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="46dp"
+        android:orientation="horizontal"
+        android:paddingStart="3dp"
+        android:paddingEnd="3dp">
+        
+        <Button android:id="@+id/key_q" style="@style/KeyButton" android:text="q" />
+        <Button android:id="@+id/key_w" style="@style/KeyButton" android:text="w" />
+        <Button android:id="@+id/key_e" style="@style/KeyButton" android:text="e" />
+        <Button android:id="@+id/key_r" style="@style/KeyButton" android:text="r" />
+        <Button android:id="@+id/key_t" style="@style/KeyButton" android:text="t" />
+        <Button android:id="@+id/key_y" style="@style/KeyButton" android:text="y" />
+        <Button android:id="@+id/key_u" style="@style/KeyButton" android:text="u" />
+        <Button android:id="@+id/key_i" style="@style/KeyButton" android:text="i" />
+        <Button android:id="@+id/key_o" style="@style/KeyButton" android:text="o" />
+        <Button android:id="@+id/key_p" style="@style/KeyButton" android:text="p" />
+    </LinearLayout>
+
+    <!-- Second Row: A-L -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="46dp"
+        android:orientation="horizontal"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp">
+        
+        <Button android:id="@+id/key_a" style="@style/KeyButton" android:text="a" />
+        <Button android:id="@+id/key_s" style="@style/KeyButton" android:text="s" />
+        <Button android:id="@+id/key_d" style="@style/KeyButton" android:text="d" />
+        <Button android:id="@+id/key_f" style="@style/KeyButton" android:text="f" />
+        <Button android:id="@+id/key_g" style="@style/KeyButton" android:text="g" />
+        <Button android:id="@+id/key_h" style="@style/KeyButton" android:text="h" />
+        <Button android:id="@+id/key_j" style="@style/KeyButton" android:text="j" />
+        <Button android:id="@+id/key_k" style="@style/KeyButton" android:text="k" />
+        <Button android:id="@+id/key_l" style="@style/KeyButton" android:text="l" />
+    </LinearLayout>
+
+    <!-- Third Row: Shift, Z-M, Backspace -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="46dp"
+        android:orientation="horizontal"
+        android:paddingStart="3dp"
+        android:paddingEnd="3dp">
+        
+        <Button
+            android:id="@+id/key_shift"
+            style="@style/KeyButtonSpecial"
+            android:layout_weight="1.5"
+            android:text="⇧"
+            android:textSize="20sp" />
+        
+        <Button android:id="@+id/key_z" style="@style/KeyButton" android:text="z" />
+        <Button android:id="@+id/key_x" style="@style/KeyButton" android:text="x" />
+        <Button android:id="@+id/key_c" style="@style/KeyButton" android:text="c" />
+        <Button android:id="@+id/key_v" style="@style/KeyButton" android:text="v" />
+        <Button android:id="@+id/key_b" style="@style/KeyButton" android:text="b" />
+        <Button android:id="@+id/key_n" style="@style/KeyButton" android:text="n" />
+        <Button android:id="@+id/key_m" style="@style/KeyButton" android:text="m" />
+        
+        <Button
+            android:id="@+id/key_backspace"
+            style="@style/KeyButtonSpecial"
+            android:layout_weight="1.5"
+            android:text="⌫"
+            android:textSize="20sp" />
+    </LinearLayout>
+
+    <!-- Bottom Row: Special keys and Space -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="46dp"
+        android:orientation="horizontal"
+        android:paddingStart="3dp"
+        android:paddingEnd="3dp">
+        
+        <Button
+            android:id="@+id/key_symbols"
+            style="@style/KeyButtonSpecial"
+            android:layout_weight="1.2"
+            android:text="123"
+            android:textSize="14sp" />
+        
+        <Button
+            android:id="@+id/key_comma"
+            style="@style/KeyButton"
+            android:layout_weight="0.8"
+            android:text=","
+            android:textSize="20sp" />
+        
+        <Button
+            android:id="@+id/key_space"
+            style="@style/KeyButton"
+            android:layout_weight="4"
+            android:text="space"
+            android:textSize="14sp" />
+        
+        <Button
+            android:id="@+id/key_period"
+            style="@style/KeyButton"
+            android:layout_weight="0.8"
+            android:text="."
+            android:textSize="20sp" />
+        
+        <Button
+            android:id="@+id/key_enter"
+            style="@style/KeyButtonSpecial"
+            android:layout_weight="1.2"
+            android:text="↵"
+            android:textSize="20sp" />
+    </LinearLayout>
+
+    <!-- Mode Switch Row -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:orientation="horizontal"
+        android:background="@color/keyboard_background_dark"
+        android:paddingTop="4dp"
+        android:paddingStart="3dp"
+        android:paddingEnd="3dp"
+        android:paddingBottom="4dp">
+        
+        <Button
+            android:id="@+id/btn_simple_mode"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_margin="2dp"
+            android:text="📋 Quick"
+            android:textSize="12sp"
+            android:background="@drawable/button_outline"
+            android:textColor="@color/key_text_dark" />
+        
+        <Button
+            android:id="@+id/btn_switch_keyboard"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_margin="2dp"
+            android:text="🌐 Switch"
+            android:textSize="12sp"
+            android:background="@drawable/button_outline"
+            android:textColor="@color/key_text_dark" />
+    </LinearLayout>
+
+</LinearLayout>

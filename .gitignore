@@ -1,0 +1,17 @@
+# IDE and Editor
+.vscode/
+.idea/
+*.iml
+*.ipr
+*.iws
+.DS_Store
+
+# Project specific
+agents/*.m.backup
+*.log
+Docs/
+# Temporary files
+*.tmp
+*.swp
+*.swo
+*~
