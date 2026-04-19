@@ -1,22 +1,18 @@
 package com.example.key_manager
 
-import android.app.AlertDialog
 import android.content.ClipboardManager
 import android.content.Context
 import android.inputmethodservice.InputMethodService
 import android.view.View
-import android.widget.Button
 import android.widget.ArrayAdapter
-import io.flutter.embedding.engine.FlutterEngine
+import android.widget.Button
+import android.widget.ListView
 import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.plugin.common.MethodChannel
 
 class E2EKeyboardService : InputMethodService() {
     private var methodChannel: MethodChannel? = null
-    private var simpleView: View? = null
     private var inputView: View? = null
-    private var currentView: View? = null
-    private var isInputMode = false
     
     // Input mode components
     private var composeText: android.widget.TextView? = null
@@ -29,6 +25,10 @@ class E2EKeyboardService : InputMethodService() {
     private var vibrator: android.os.Vibrator? = null
     private var lastSpaceTime = 0L
     private var shouldAutoCapitalize = true
+    // Inline contact picker (no Dialog — avoids Android 15 window type restrictions)
+    private var contactPickerPanel: View? = null
+    private var contactListView: ListView? = null
+    private var pendingInsertKey = false
     
     override fun onCreate() {
         super.onCreate()
@@ -44,55 +44,49 @@ class E2EKeyboardService : InputMethodService() {
     }
     
     override fun onCreateInputView(): View? {
-        // Create simple mode view
-        simpleView = layoutInflater.inflate(R.layout.keyboard_layout, null)
-        setupSimpleMode(simpleView!!)
-        
-        // Create input mode view
+        // Create unified keyboard view
         inputView = layoutInflater.inflate(R.layout.keyboard_input_layout, null)
         setupInputMode(inputView!!)
         
-        currentView = simpleView
-        return currentView
-    }
-    
-    private fun setupSimpleMode(view: View) {
-        val statusText = view.findViewById<android.widget.TextView>(R.id.status_text)
-        
-        view.findViewById<Button>(R.id.btn_encrypt)?.setOnClickListener {
-            handleEncryptClipboard(statusText)
-        }
-        
-        view.findViewById<Button>(R.id.btn_decrypt)?.setOnClickListener {
-            handleDecryptClipboard(statusText)
-        }
-        
-        view.findViewById<Button>(R.id.btn_contacts)?.setOnClickListener {
-            handleContactsInsert(statusText)
-        }
-        
-        view.findViewById<Button>(R.id.btn_input_mode)?.setOnClickListener {
-            switchToInputMode()
-        }
-        
-        view.findViewById<Button>(R.id.btn_switch_keyboard)?.setOnClickListener {
-            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
-            imm.showInputMethodPicker()
-        }
+        return inputView
     }
     
     private fun setupInputMode(view: View) {
         composeText = view.findViewById(R.id.compose_text)
         composeArea = view.findViewById(R.id.compose_area)
         e2eToggle = view.findViewById(R.id.e2e_toggle)
+
+        // Inline contact picker panel setup
+        contactPickerPanel = view.findViewById(R.id.contact_picker_panel)
+        contactListView = view.findViewById(R.id.contact_list_view)
+        view.findViewById<Button>(R.id.btn_cancel_contact)?.setOnClickListener {
+            hideContactPicker()
+            pendingEncryptText = null
+        }
         
-        // Setup E2E toggle
+        // Setup E2E toggle - now works bidirectionally
         e2eToggle?.setOnCheckedChangeListener { _, isChecked ->
             isE2EMode = isChecked
             composeArea?.visibility = if (isChecked) View.VISIBLE else View.GONE
             if (!isChecked) {
                 clearBuffer()
             }
+        }
+        
+        // Setup quick action buttons (top bar)
+        view.findViewById<Button>(R.id.btn_encrypt_clipboard)?.setOnClickListener {
+            performHapticFeedback()
+            handleEncryptClipboardQuick()
+        }
+        
+        view.findViewById<Button>(R.id.btn_decrypt_clipboard)?.setOnClickListener {
+            performHapticFeedback()
+            handleDecryptClipboardQuick()
+        }
+        
+        view.findViewById<Button>(R.id.btn_attach_file)?.setOnClickListener {
+            performHapticFeedback()
+            handleAttachFile()
         }
         
         // Setup letter keys
@@ -114,10 +108,17 @@ class E2EKeyboardService : InputMethodService() {
             }
         }
         
-        // Setup special keys
-        view.findViewById<Button>(R.id.key_space)?.setOnClickListener {
+        // Setup space key with long-press for keyboard picker
+        val spaceButton = view.findViewById<Button>(R.id.key_space)
+        spaceButton?.setOnClickListener {
             performHapticFeedback()
             handleSpace()
+        }
+        spaceButton?.setOnLongClickListener {
+            performHapticFeedback()
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+            imm.showInputMethodPicker()
+            true
         }
         
         view.findViewById<Button>(R.id.key_comma)?.setOnClickListener {
@@ -153,15 +154,6 @@ class E2EKeyboardService : InputMethodService() {
         view.findViewById<Button>(R.id.btn_clear)?.setOnClickListener {
             performHapticFeedback()
             clearBuffer()
-        }
-        
-        view.findViewById<Button>(R.id.btn_simple_mode)?.setOnClickListener {
-            switchToSimpleMode()
-        }
-        
-        view.findViewById<Button>(R.id.btn_switch_keyboard)?.setOnClickListener {
-            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
-            imm.showInputMethodPicker()
         }
     }
     
@@ -266,16 +258,69 @@ class E2EKeyboardService : InputMethodService() {
         composeText?.text = textBuffer.toString()
     }
     
-    private fun switchToSimpleMode() {
-        isInputMode = false
-        setInputView(simpleView)
-        currentView = simpleView
+    private fun handleEncryptClipboardQuick() {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val clipData = clipboard.primaryClip
+        
+        if (clipData != null && clipData.itemCount > 0) {
+            val text = clipData.getItemAt(0).text?.toString()
+            if (text.isNullOrEmpty()) {
+                android.widget.Toast.makeText(this, "Clipboard is empty", android.widget.Toast.LENGTH_SHORT).show()
+                return
+            }
+            
+            // Get contacts and show picker
+            methodChannel?.invokeMethod("listContacts", null, object : MethodChannel.Result {
+                override fun success(result: Any?) {
+                    val contacts = result as? List<Map<String, Any>>
+                    if (contacts.isNullOrEmpty()) {
+                        android.widget.Toast.makeText(this@E2EKeyboardService, "No contacts", android.widget.Toast.LENGTH_SHORT).show()
+                        return
+                    }
+                    pendingEncryptText = text
+                    showContactPicker(contacts)
+                }
+                
+                override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {
+                    android.widget.Toast.makeText(this@E2EKeyboardService, "Error: $errorMessage", android.widget.Toast.LENGTH_SHORT).show()
+                }
+                
+                override fun notImplemented() {}
+            })
+        } else {
+            android.widget.Toast.makeText(this, "Clipboard is empty", android.widget.Toast.LENGTH_SHORT).show()
+        }
     }
     
-    private fun switchToInputMode() {
-        isInputMode = true
-        setInputView(inputView)
-        currentView = inputView
+    private fun handleDecryptClipboardQuick() {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val clipData = clipboard.primaryClip
+        
+        if (clipData != null && clipData.itemCount > 0) {
+            val envelope = clipData.getItemAt(0).text?.toString()
+            if (envelope.isNullOrEmpty()) {
+                android.widget.Toast.makeText(this, "Clipboard is empty", android.widget.Toast.LENGTH_SHORT).show()
+                return
+            }
+            
+            methodChannel?.invokeMethod("decrypt", mapOf("envelope" to envelope), object : MethodChannel.Result {
+                override fun success(result: Any?) {
+                    val plaintext = result as? String
+                    if (plaintext != null) {
+                        currentInputConnection?.commitText(plaintext, 1)
+                        android.widget.Toast.makeText(this@E2EKeyboardService, "✓ Decrypted", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }
+                
+                override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {
+                    android.widget.Toast.makeText(this@E2EKeyboardService, "Error: $errorMessage", android.widget.Toast.LENGTH_SHORT).show()
+                }
+                
+                override fun notImplemented() {}
+            })
+        } else {
+            android.widget.Toast.makeText(this, "Clipboard is empty", android.widget.Toast.LENGTH_SHORT).show()
+        }
     }
     
     private fun handleSendEncrypted() {
@@ -308,39 +353,6 @@ class E2EKeyboardService : InputMethodService() {
         })
     }
     
-    private fun handleEncryptClipboard(statusText: android.widget.TextView) {
-        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val clipText = clipboard.primaryClip?.getItemAt(0)?.text?.toString()
-        
-        if (clipText.isNullOrEmpty()) {
-            showStatus(statusText, "No text in clipboard")
-            return
-        }
-        
-        showStatus(statusText, "Loading contacts...")
-        
-        methodChannel?.invokeMethod("listContacts", null, object : MethodChannel.Result {
-            override fun success(result: Any?) {
-                val contacts = result as? List<Map<String, Any>>
-                if (contacts.isNullOrEmpty()) {
-                    showStatus(statusText, "No contacts. Add one in app first.")
-                    return
-                }
-                
-                pendingEncryptText = clipText
-                showContactPicker(contacts)
-            }
-            
-            override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {
-                showStatus(statusText, "Error: $errorMessage")
-            }
-            
-            override fun notImplemented() {
-                showStatus(statusText, "Method not available")
-            }
-        })
-    }
-    
     private fun encryptText(plaintext: String, recipientKey: String, recipientName: String) {
         val args = mapOf("plaintext" to plaintext, "recipientKey" to recipientKey)
         
@@ -353,9 +365,7 @@ class E2EKeyboardService : InputMethodService() {
                     android.widget.Toast.makeText(this@E2EKeyboardService, "✓ Encrypted for $recipientName", android.widget.Toast.LENGTH_SHORT).show()
                     
                     // Clear buffer after successful encryption
-                    if (isInputMode) {
-                        clearBuffer()
-                    }
+                    clearBuffer()
                 } else {
                     val error = map?.get("error") as? String ?: "Unknown error"
                     android.widget.Toast.makeText(this@E2EKeyboardService, "Failed: $error", android.widget.Toast.LENGTH_SHORT).show()
@@ -372,106 +382,69 @@ class E2EKeyboardService : InputMethodService() {
         })
     }
     
-    private fun handleDecryptClipboard(statusText: android.widget.TextView) {
-        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val clipText = clipboard.primaryClip?.getItemAt(0)?.text?.toString()
-        
-        if (clipText.isNullOrEmpty()) {
-            showStatus(statusText, "No text in clipboard")
-            return
-        }
-        
-        showStatus(statusText, "Decrypting...")
-        val args = mapOf("encrypted" to clipText)
-        
-        methodChannel?.invokeMethod("decrypt", args, object : MethodChannel.Result {
-            override fun success(result: Any?) {
-                val map = result as? Map<String, Any>
-                if (map?.get("success") == true) {
-                    val plaintext = map["plaintext"] as? String
-                    currentInputConnection?.commitText(plaintext, 1)
-                    showStatus(statusText, "✓ Decrypted")
-                } else {
-                    val error = map?.get("error") as? String ?: "Unknown error"
-                    showStatus(statusText, "Failed: $error")
-                }
-            }
-            
-            override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {
-                showStatus(statusText, "Error: $errorMessage")
-            }
-            
-            override fun notImplemented() {
-                showStatus(statusText, "Method not available")
-            }
-        })
-    }
-    
-    private fun handleContactsInsert(statusText: android.widget.TextView) {
-        showStatus(statusText, "Loading contacts...")
-        methodChannel?.invokeMethod("listContacts", null, object : MethodChannel.Result {
-            override fun success(result: Any?) {
-                val contacts = result as? List<Map<String, Any>>
-                if (contacts.isNullOrEmpty()) {
-                    showStatus(statusText, "No contacts")
-                    return
-                }
-                
-                showContactPicker(contacts, insertKey = true)
-            }
-            
-            override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {
-                showStatus(statusText, "Error: $errorMessage")
-            }
-            
-            override fun notImplemented() {
-                showStatus(statusText, "Method not available")
-            }
-        })
-    }
-    
+    /**
+     * Shows the inline contact picker panel — embedded directly in the keyboard view.
+     * No Dialog or WindowManager calls: avoids BadTokenException on Android 13+/15.
+     */
     private fun showContactPicker(contacts: List<Map<String, Any>>, insertKey: Boolean = false) {
-        try {
-            val names = contacts.map { it["name"] as? String ?: "Unknown" }.toTypedArray()
-            
-            val dialog = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-                .setTitle("Select Contact")
-                .setItems(names) { _, which ->
-                    val selectedContact = contacts[which]
-                    if (insertKey) {
-                        val publicKey = selectedContact["publicKey"] as? String
-                        if (publicKey != null) {
-                            currentInputConnection?.commitText(publicKey, 1)
-                            android.widget.Toast.makeText(this, "✓ Inserted key for ${names[which]}", android.widget.Toast.LENGTH_SHORT).show()
-                        }
-                    } else {
-                        val recipientKey = selectedContact["publicKey"] as? String
-                        if (recipientKey != null && pendingEncryptText != null) {
-                            encryptText(pendingEncryptText!!, recipientKey, names[which])
-                            pendingEncryptText = null
-                        }
-                    }
+        val panel = contactPickerPanel ?: return
+        val listView = contactListView ?: return
+
+        pendingInsertKey = insertKey
+        val names = contacts.map { it["name"] as? String ?: "Unknown" }
+
+        val adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, names)
+        adapter.setNotifyOnChange(false)
+        // Style each item for dark background
+        listView.adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, names) {
+            override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View {
+                val v = super.getView(position, convertView, parent)
+                (v as? android.widget.TextView)?.apply {
+                    setTextColor(0xFFFFFFFF.toInt())
+                    setBackgroundColor(0x00000000)
+                    textSize = 15f
+                    setPadding(40, 20, 40, 20)
                 }
-                .setNegativeButton("Cancel") { _, _ ->
+                return v
+            }
+        }
+
+        listView.setOnItemClickListener { _, _, which, _ ->
+            val selectedContact = contacts[which]
+            hideContactPicker()
+            if (insertKey) {
+                val publicKey = selectedContact["publicKey"] as? String
+                if (publicKey != null) {
+                    currentInputConnection?.commitText(publicKey, 1)
+                    android.widget.Toast.makeText(this, "✓ Inserted key for ${names[which]}", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            } else {
+                val recipientKey = selectedContact["publicKey"] as? String
+                if (recipientKey != null && pendingEncryptText != null) {
+                    encryptText(pendingEncryptText!!, recipientKey, names[which])
                     pendingEncryptText = null
                 }
-                .create()
-            
-            dialog.window?.setType(android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
-            dialog.show()
+            }
+        }
+
+        panel.visibility = View.VISIBLE
+    }
+
+    private fun hideContactPicker() {
+        contactPickerPanel?.visibility = View.GONE
+    }
+    
+    private fun handleAttachFile() {
+        // Launch helper activity to handle contact selection and file picking
+        try {
+            val intent = android.content.Intent(this, FilePickerHelperActivity::class.java).apply {
+                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
         } catch (e: Exception) {
-            android.util.Log.e("E2EKeyboard", "Error showing contact picker", e)
+            android.util.Log.e("E2EKeyboard", "Error launching file picker", e)
             android.widget.Toast.makeText(this, "Error: ${e.message}", android.widget.Toast.LENGTH_SHORT).show()
         }
     }
-    
-    private fun showStatus(textView: android.widget.TextView, message: String) {
-        textView.apply {
-            text = message
-            visibility = android.view.View.VISIBLE
-            postDelayed({
-                visibility = android.view.View.GONE
-            }, 3000)
-        }
-    }
 }
+

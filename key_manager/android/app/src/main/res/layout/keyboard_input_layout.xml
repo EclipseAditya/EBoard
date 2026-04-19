@@ -1,102 +1,137 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+<LinearLayout
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:background="@color/keyboard_background_dark">
 
-    <!-- E2E Compose Area (toggleable) -->
+    <!-- Top Bar with E2E Toggle and Quick Actions -->
     <LinearLayout
-        android:id="@+id/compose_area"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:background="@drawable/compose_background"
-        android:padding="12dp"
-        android:visibility="visible">
+        android:padding="8dp">
 
-        <!-- Toggle Row -->
+        <!-- E2E Mode Toggle and Quick Actions Row -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:paddingBottom="8dp">
+            android:gravity="center_vertical">
 
+            <!-- E2E Toggle -->
             <TextView
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="🔒 E2E Mode"
+                android:text="🔒 E2E"
                 android:textColor="@color/compose_text_dark"
-                android:textSize="14sp"
+                android:textSize="13sp"
                 android:textStyle="bold" />
 
             <Switch
                 android:id="@+id/e2e_toggle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
                 android:checked="true" />
+
+            <!-- Quick Action Buttons -->
+            <Button
+                android:id="@+id/btn_encrypt_clipboard"
+                android:layout_width="wrap_content"
+                android:layout_height="32dp"
+                android:minWidth="0dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="🔒"
+                android:textSize="16sp"
+                android:background="@drawable/button_outline"
+                android:textColor="@color/compose_text_dark"
+                android:layout_marginEnd="4dp" />
+
+            <Button
+                android:id="@+id/btn_decrypt_clipboard"
+                android:layout_width="wrap_content"
+                android:layout_height="32dp"
+                android:minWidth="0dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="🔓"
+                android:textSize="16sp"
+                android:background="@drawable/button_outline"
+                android:textColor="@color/compose_text_dark"
+                android:layout_marginEnd="4dp" />
+
+            <Button
+                android:id="@+id/btn_attach_file"
+                android:layout_width="wrap_content"
+                android:layout_height="32dp"
+                android:minWidth="0dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="📎"
+                android:textSize="16sp"
+                android:background="@drawable/button_outline"
+                android:textColor="@color/compose_text_dark" />
         </LinearLayout>
 
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="@color/divider_color_dark"
-            android:layout_marginBottom="8dp" />
-
-        <TextView
-            android:id="@+id/compose_label"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Composing encrypted message:"
-            android:textColor="#888888"
-            android:textSize="11sp"
-            android:paddingBottom="4dp" />
-
-        <ScrollView
-            android:layout_width="match_parent"
-            android:layout_height="80dp"
-            android:background="#0D0D0D"
-            android:padding="8dp">
-            
-            <TextView
-                android:id="@+id/compose_text"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text=""
-                android:textColor="#FFFFFF"
-                android:textSize="14sp"
-                android:hint="Type your message here..."
-                android:textColorHint="#666666" />
-        </ScrollView>
-
+        <!-- E2E Compose Area (shown when E2E mode is ON) -->
         <LinearLayout
+            android:id="@+id/compose_area"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:layout_marginTop="8dp">
+            android:layout_marginTop="8dp"
+            android:gravity="center_vertical"
+            android:visibility="visible">
+
+            <TextView
+                android:id="@+id/compose_text"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
+                android:text=""
+                android:textColor="#FFFFFF"
+                android:textSize="13sp"
+                android:hint="Type to compose..."
+                android:textColorHint="#666666"
+                android:background="#0D0D0D"
+                android:padding="8dp"
+                android:singleLine="true"
+                android:ellipsize="end"
+                android:gravity="center_vertical" />
 
             <Button
                 android:id="@+id/btn_send_encrypted"
-                android:layout_width="0dp"
-                android:layout_height="42dp"
-                android:layout_weight="1"
-                android:text="🔐 Send Encrypted"
-                android:textSize="13sp"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:minWidth="0dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="📤"
+                android:textSize="16sp"
                 android:background="@drawable/button_background"
-                android:textColor="#FFFFFF" />
+                android:textColor="#FFFFFF"
+                android:layout_marginStart="6dp" />
 
             <Button
                 android:id="@+id/btn_clear"
-                android:layout_width="0dp"
-                android:layout_height="42dp"
-                android:layout_weight="0.6"
-                android:layout_marginStart="6dp"
-                android:text="Clear"
-                android:textSize="13sp"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:minWidth="0dp"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:text="×"
+                android:textSize="20sp"
                 android:background="@drawable/button_outline"
-                android:textColor="@color/compose_text_dark" />
+                android:textColor="@color/compose_text_dark"
+                android:layout_marginStart="4dp" />
         </LinearLayout>
     </LinearLayout>
 
@@ -235,38 +270,47 @@
             android:textSize="20sp" />
     </LinearLayout>
 
-    <!-- Mode Switch Row -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="40dp"
-        android:orientation="horizontal"
-        android:background="@color/keyboard_background_dark"
-        android:paddingTop="4dp"
-        android:paddingStart="3dp"
-        android:paddingEnd="3dp"
-        android:paddingBottom="4dp">
-        
-        <Button
-            android:id="@+id/btn_simple_mode"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:layout_margin="2dp"
-            android:text="📋 Quick"
-            android:textSize="12sp"
-            android:background="@drawable/button_outline"
-            android:textColor="@color/key_text_dark" />
-        
-        <Button
-            android:id="@+id/btn_switch_keyboard"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:layout_margin="2dp"
-            android:text="🌐 Switch"
-            android:textSize="12sp"
-            android:background="@drawable/button_outline"
-            android:textColor="@color/key_text_dark" />
-    </LinearLayout>
 
 </LinearLayout>
+
+    <!-- Inline contact picker panel — shown over keyboard, no Dialog/WindowManager needed -->
+    <LinearLayout
+        android:id="@+id/contact_picker_panel"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:background="#E6111111"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Select Recipient"
+            android:textColor="#FFFFFF"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingTop="12dp"
+            android:paddingBottom="8dp"
+            android:background="#CC4CAF50" />
+
+        <ListView
+            android:id="@+id/contact_list_view"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:divider="#333333"
+            android:dividerHeight="1dp" />
+
+        <Button
+            android:id="@+id/btn_cancel_contact"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:text="Cancel"
+            android:textColor="#FFFFFF"
+            android:textAllCaps="false"
+            android:background="#CC333333" />
+    </LinearLayout>
+
+</FrameLayout>

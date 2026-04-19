@@ -23,13 +23,25 @@ class HomePage extends StatelessWidget {
             ElevatedButton.icon(
               onPressed: () => context.go('/encrypt'),
               icon: const Icon(Icons.lock_outline),
-              label: const Text('Encrypt'),
+              label: const Text('Encrypt Text'),
+            ),
+            const SizedBox(height: 8),
+            ElevatedButton.icon(
+              onPressed: () => context.go('/encrypt-file'),
+              icon: const Icon(Icons.attach_file),
+              label: const Text('Encrypt File'),
             ),
             const SizedBox(height: 8),
             ElevatedButton.icon(
               onPressed: () => context.go('/decrypt'),
               icon: const Icon(Icons.lock_open),
-              label: const Text('Decrypt'),
+              label: const Text('Decrypt Text'),
+            ),
+            const SizedBox(height: 8),
+            ElevatedButton.icon(
+              onPressed: () => context.go('/decrypt-file'),
+              icon: const Icon(Icons.folder_open),
+              label: const Text('Decrypt File'),
             ),
             const SizedBox(height: 8),
             ElevatedButton.icon(

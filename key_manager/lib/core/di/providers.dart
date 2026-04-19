@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../crypto/identity_service.dart';
 import '../crypto/envelope_service.dart';
+import '../crypto/file_encryption_service.dart';
 import '../data/contacts_store.dart';
 
 final identityServiceProvider = Provider<IdentityService>((ref) {
@@ -23,6 +24,11 @@ Future<void> generateIdentity(WidgetRef ref) async {
 final envelopeServiceProvider = Provider<EnvelopeService>((ref) {
   final id = ref.read(identityServiceProvider);
   return EnvelopeService(id);
+});
+
+final fileEncryptionServiceProvider = Provider<FileEncryptionService>((ref) {
+  final id = ref.read(identityServiceProvider);
+  return FileEncryptionService(id);
 });
 
 // Contacts

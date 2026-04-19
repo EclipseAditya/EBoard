@@ -50,7 +50,7 @@ class SettingsPage extends ConsumerWidget {
               label: const Text('Import Backup'),
             ),
             const Spacer(),
-            const Text('Security tips and hardening to follow', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey)),
+            const Text('Security tips and  to follow', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey)),
           ],
         ),
       ),

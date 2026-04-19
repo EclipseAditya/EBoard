@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../crypto/envelope_service.dart';
+import '../crypto/file_encryption_service.dart';
 import '../data/contacts_store.dart';
 import '../di/providers.dart';
 
@@ -9,9 +10,14 @@ class KeyboardBridge {
   static const MethodChannel _channel = MethodChannel('com.example.key_manager/keyboard');
   
   final EnvelopeService _envelopeService;
+  final FileEncryptionService _fileEncryptionService;
   final ContactsStore _contactsStore;
   
-  KeyboardBridge(this._envelopeService, this._contactsStore);
+  KeyboardBridge(
+    this._envelopeService,
+    this._fileEncryptionService,
+    this._contactsStore,
+  );
   
   void setupHandlers() {
     _channel.setMethodCallHandler(_handleMethod);
@@ -24,6 +30,8 @@ class KeyboardBridge {
           return await _handleEncrypt(call.arguments);
         case 'decrypt':
           return await _handleDecrypt(call.arguments);
+        case 'encryptFile':
+          return await _handleEncryptFile(call.arguments);
         case 'listContacts':
           return await _handleListContacts();
         default:
@@ -76,11 +84,37 @@ class KeyboardBridge {
       'fingerprint': c.fingerprint,
     }).toList();
   }
+  
+  /// Handle file encryption request from keyboard
+  /// Arguments: {sourceFilePath: String, recipientKey: String}
+  /// Returns: {success: bool, encryptedFilePath?: String, error?: String}
+  Future<Map<String, dynamic>> _handleEncryptFile(dynamic args) async {
+    final map = args as Map;
+    final sourceFilePath = map['sourceFilePath'] as String;
+    final recipientKey = map['recipientKey'] as String;
+    
+    try {
+      final result = await _fileEncryptionService.encryptFile(
+        sourceFilePath: sourceFilePath,
+        recipientPublicKeyB64: recipientKey,
+      );
+      return {
+        'success': true,
+        'encryptedFilePath': result.encryptedFilePath,
+      };
+    } catch (e) {
+      return {
+        'success': false,
+        'error': e.toString(),
+      };
+    }
+  }
 }
 
 /// Provider for keyboard bridge
 final keyboardBridgeProvider = Provider<KeyboardBridge>((ref) {
   final envelope = ref.read(envelopeServiceProvider);
+  final fileEncryption = ref.read(fileEncryptionServiceProvider);
   final contacts = ref.read(contactsStoreProvider);
-  return KeyboardBridge(envelope, contacts);
+  return KeyboardBridge(envelope, fileEncryption, contacts);
 });
