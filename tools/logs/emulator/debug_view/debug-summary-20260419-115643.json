@@ -1,0 +1,16 @@
+[
+  {
+    "RawLog": "log-emulator-5554-20260419-115356.txt",
+    "AppFocused": "log-emulator-5554-20260419-115356-app-20260419-115643.txt",
+    "CrashFocused": "log-emulator-5554-20260419-115356-crash-20260419-115643.txt",
+    "AppLineCount": 1,
+    "CrashLineCount": 1
+  },
+  {
+    "RawLog": "log-emulator-5554-20260419-115402.txt",
+    "AppFocused": "log-emulator-5554-20260419-115402-app-20260419-115643.txt",
+    "CrashFocused": "log-emulator-5554-20260419-115402-crash-20260419-115643.txt",
+    "AppLineCount": 53,
+    "CrashLineCount": 52
+  }
+]

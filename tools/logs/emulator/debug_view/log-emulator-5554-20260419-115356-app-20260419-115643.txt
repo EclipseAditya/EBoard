@@ -1,0 +1,1 @@
+===== LOGCAT SESSION START device=emulator-5554 time=2026-04-19T11:53:57.5060017+05:30 packageHint=com.example.key_manager =====

@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:path/path.dart' as path;
 import 'package:go_router/go_router.dart';
@@ -30,6 +31,36 @@ class _DecryptFilePageState extends ConsumerState<DecryptFilePage> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _decryptFile();
       });
+    }
+  }
+
+  Future<void> _pickEncryptedFile() async {
+    try {
+      final picked = await FilePicker.platform.pickFiles(
+        allowMultiple: false,
+        withData: false,
+        lockParentWindow: true,
+        type: FileType.custom,
+        allowedExtensions: const ['e2e'],
+      );
+
+      if (picked == null || picked.files.isEmpty) {
+        return;
+      }
+
+      final filePath = picked.files.single.path;
+      if (filePath == null || filePath.isEmpty) {
+        setState(() => _error = 'Selected file is not accessible from app storage');
+        return;
+      }
+
+      setState(() {
+        _encryptedFilePath = filePath;
+        _decryptedFilePath = null;
+        _error = null;
+      });
+    } catch (e) {
+      setState(() => _error = 'Failed to pick file: $e');
     }
   }
 
@@ -135,11 +166,29 @@ class _DecryptFilePageState extends ConsumerState<DecryptFilePage> {
     if (_decryptedFilePath == null) return;
 
     try {
-      // In a real app, you'd let the user choose a save location
-      // For now, the file is already saved in temp directory
+      final sourceFile = File(_decryptedFilePath!);
+      if (!await sourceFile.exists()) {
+        throw const FileSystemException('Decrypted file not found');
+      }
+
+      final defaultName = path.basename(_decryptedFilePath!);
+      final fileBytes = await sourceFile.readAsBytes();
+
+      final savePath = await FilePicker.platform.saveFile(
+        dialogTitle: 'Save decrypted file',
+        fileName: defaultName,
+        bytes: fileBytes,
+        lockParentWindow: true,
+      );
+
+      if (savePath == null || savePath.isEmpty) {
+        return; // user cancelled
+      }
+
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('File saved to: $_decryptedFilePath'),
+          content: Text('File saved to: $savePath'),
           duration: const Duration(seconds: 5),
         ),
       );
@@ -247,6 +296,16 @@ class _DecryptFilePageState extends ConsumerState<DecryptFilePage> {
                 ),
               ),
               const SizedBox(height: 16),
+            ],
+
+            // Pick encrypted file from inside app
+            if (_decryptedFilePath == null && !_isProcessing) ...[
+              OutlinedButton.icon(
+                onPressed: _pickEncryptedFile,
+                icon: const Icon(Icons.folder_open),
+                label: Text(_encryptedFilePath == null ? 'Select .e2e File' : 'Change File'),
+              ),
+              const SizedBox(height: 12),
             ],
 
             // Decrypt button
@@ -424,8 +483,8 @@ class _DecryptFilePageState extends ConsumerState<DecryptFilePage> {
                       SizedBox(height: 8),
                       Text(
                         '1. Tap on any .e2e file you receive\n'
-                        '2. Select "Key Manager" to open it\n'
-                        '3. The file will be automatically decrypted',
+                        '2. Select "Key Manager" to open it, or browse from this screen\n'
+                        '3. Tap Decrypt File',
                         style: TextStyle(fontSize: 12),
                       ),
                     ],

@@ -1,0 +1,1 @@
+No crash-focused lines matched pattern: (?i)FATAL EXCEPTION|AndroidRuntime|ANR in|UnsatisfiedLinkError|SIGSEGV|Abort message|backtrace|Process\s+.*\s+has died|Fatal signal|DeadObjectException|IllegalStateException|PlatformException|Exception:

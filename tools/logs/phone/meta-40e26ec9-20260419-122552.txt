@@ -1,0 +1,4 @@
+SessionStart=20260419-122552
+Device=40e26ec9
+PackageName=com.example.key_manager
+HostTime=2026-04-19T12:25:52.3529273+05:30

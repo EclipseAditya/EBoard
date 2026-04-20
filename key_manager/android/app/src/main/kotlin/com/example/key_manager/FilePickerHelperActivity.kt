@@ -1,271 +1,368 @@
 package com.example.key_manager
 
-import android.app.Activity
 import android.app.AlertDialog
+import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
-import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
 import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.io.FileOutputStream
+import java.util.UUID
 
 /**
- * Transparent helper activity for file encryption from keyboard.
- * Flow: Select contact → Pick file → Encrypt → Share
+ * Robust app-side flow for IME attach: select contact -> pick file -> encrypt -> share.
  */
-class FilePickerHelperActivity : Activity() {
+class FilePickerHelperActivity : ComponentActivity() {
+    private data class NativeContact(
+        val name: String,
+        val publicKey: String,
+    )
+
     private var methodChannel: MethodChannel? = null
-    private var selectedRecipientKey: String? = null
-    private var selectedRecipientName: String? = null
-    private var contacts: List<Map<String, Any>>? = null
-    
+    private var selectedRecipient: NativeContact? = null
+    private var contacts: List<NativeContact> = emptyList()
+    private var progressDialog: AlertDialog? = null
+    private var workingSourceFile: File? = null
+
+    private val openDocumentLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+            if (uri == null) {
+                finish()
+                return@registerForActivityResult
+            }
+            handlePickedUri(uri)
+        }
+
     companion object {
-        private const val FILE_PICKER_REQUEST = 1001
         const val TAG = "FilePickerHelper"
+        const val ACTION_FILE_PICK_RESULT = "com.example.key_manager.action.FILE_PICK_RESULT"
+        const val EXTRA_STATUS = "status"
+        const val EXTRA_URI = "uri"
+        const val EXTRA_ERROR = "error"
+        const val STATUS_OK = "ok"
+        const val STATUS_CANCELLED = "cancelled"
+        const val STATUS_ERROR = "error"
+        private const val MAX_FILE_BYTES = 50L * 1024L * 1024L
     }
-    
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        
-        // Get Flutter engine and method channel
+
         val flutterEngine = FlutterEngineCache.getInstance().get(MainActivity.SHARED_ENGINE_ID)
-        if (flutterEngine == null) {
-            Log.e(TAG, "Flutter engine not available")
-            Toast.makeText(this, "App not ready, please try again", Toast.LENGTH_SHORT).show()
+            ?: MainActivity.getOrCreateSharedEngine(this)
+
+        methodChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.example.key_manager/keyboard",
+        )
+
+        loadContactsAndShowPicker()
+    }
+
+    override fun onDestroy() {
+        progressDialog?.dismiss()
+        progressDialog = null
+        workingSourceFile?.let {
+            runCatching {
+                if (it.exists()) it.delete()
+            }
+        }
+        super.onDestroy()
+    }
+
+    private fun loadContactsAndShowPicker() {
+        val channel = methodChannel
+        if (channel == null) {
             finish()
             return
         }
-        
-        methodChannel = MethodChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
-            "com.example.key_manager/keyboard"
-        )
-        
-        // Load contacts and show picker
-        loadContactsAndShowPicker()
-    }
-    
-    private fun loadContactsAndShowPicker() {
-        methodChannel?.invokeMethod("listContacts", null, object : MethodChannel.Result {
+
+        channel.invokeMethod("listContacts", null, object : MethodChannel.Result {
             override fun success(result: Any?) {
-                contacts = result as? List<Map<String, Any>>
-                if (contacts.isNullOrEmpty()) {
-                    Toast.makeText(
-                        this@FilePickerHelperActivity,
-                        "No contacts. Add one in the app first.",
-                        Toast.LENGTH_LONG
-                    ).show()
+                contacts = parseContacts(result)
+                if (contacts.isEmpty()) {
+                    showToast("No valid contacts. Add one in app first.")
                     finish()
                     return
                 }
-                
-                // Show contact picker dialog
                 showContactPicker()
             }
-            
+
             override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {
-                Log.e(TAG, "Error loading contacts: $errorMessage")
-                Toast.makeText(
-                    this@FilePickerHelperActivity,
-                    "Error: $errorMessage",
-                    Toast.LENGTH_SHORT
-                ).show()
+                Log.e(TAG, "Error loading contacts: $errorCode $errorMessage")
+                showToast(errorMessage ?: "Unable to load contacts")
                 finish()
             }
-            
+
             override fun notImplemented() {
-                Toast.makeText(
-                    this@FilePickerHelperActivity,
-                    "Feature not available",
-                    Toast.LENGTH_SHORT
-                ).show()
+                showToast("Contact listing is unavailable")
                 finish()
             }
         })
     }
-    
+
+    private fun parseContacts(result: Any?): List<NativeContact> {
+        val raw = result as? List<*> ?: return emptyList()
+        return raw.mapIndexedNotNull { index, item ->
+            val map = item as? Map<*, *> ?: return@mapIndexedNotNull null
+
+            val key = (
+                (map["publicKey"] as? String)
+                    ?: (map["public_key"] as? String)
+                    ?: (map["key"] as? String)
+            )?.trim().orEmpty()
+            if (key.isBlank()) return@mapIndexedNotNull null
+
+            val rawName = (
+                (map["name"] as? String)
+                    ?: (map["displayName"] as? String)
+                    ?: (map["display_name"] as? String)
+                    ?: (map["contactName"] as? String)
+            )?.trim().orEmpty()
+
+            val fallbackName = "Contact ${index + 1} (${key.take(8)}...)"
+            val name = if (rawName.isBlank()) fallbackName else rawName
+
+            NativeContact(name, key)
+        }
+    }
+
     private fun showContactPicker() {
-        val contactsList = contacts ?: return
-        val names = contactsList.map { it["name"] as? String ?: "Unknown" }.toTypedArray()
-        
+        val names = contacts.map { it.name }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("Select Recipient")
+            .setTitle("Encrypt and Share File")
+            .setMessage("Select recipient")
             .setItems(names) { _, which ->
-                val contact = contactsList[which]
-                selectedRecipientKey = contact["publicKey"] as? String
-                selectedRecipientName = names[which]
-                
-                if (selectedRecipientKey != null) {
-                    // Show file picker
-                    launchFilePicker()
-                } else {
-                    Toast.makeText(this, "Invalid contact", Toast.LENGTH_SHORT).show()
+                val selected = contacts.getOrNull(which)
+                if (selected == null) {
+                    showToast("Invalid contact")
                     finish()
+                    return@setItems
                 }
+                selectedRecipient = selected
+                launchFilePicker()
             }
-            .setNegativeButton("Cancel") { _, _ ->
-                finish()
-            }
-            .setOnCancelListener {
-                finish()
-            }
+            .setNegativeButton("Cancel") { _, _ -> finish() }
+            .setOnCancelListener { finish() }
             .show()
     }
-    
+
     private fun launchFilePicker() {
         try {
-            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                addCategory(Intent.CATEGORY_OPENABLE)
-                type = "*/*"
-            }
-            startActivityForResult(intent, FILE_PICKER_REQUEST)
+            openDocumentLauncher.launch(arrayOf("*/*"))
         } catch (e: Exception) {
             Log.e(TAG, "Error launching file picker", e)
-            Toast.makeText(this, "Error opening file picker", Toast.LENGTH_SHORT).show()
+            showToast("Error opening file picker")
             finish()
         }
     }
-    
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        
-        if (requestCode == FILE_PICKER_REQUEST) {
-            if (resultCode == RESULT_OK && data?.data != null) {
-                val fileUri = data.data!!
-                encryptAndShareFile(fileUri)
-            } else {
-                // User cancelled file picker
-                finish()
-            }
-        }
-    }
-    
-    private fun encryptAndShareFile(fileUri: Uri) {
-        // Get file path from URI
-        val filePath = getPathFromUri(fileUri)
-        if (filePath == null) {
-            Toast.makeText(this, "Cannot access file", Toast.LENGTH_SHORT).show()
+
+    private fun handlePickedUri(fileUri: Uri) {
+        val recipient = selectedRecipient
+        if (recipient == null) {
+            showToast("Recipient missing")
             finish()
             return
         }
-        
-        // Show progress
-        Toast.makeText(this, "Encrypting file for ${selectedRecipientName}...", Toast.LENGTH_SHORT).show()
-        
+
+        val persistFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION
+        runCatching {
+            contentResolver.takePersistableUriPermission(fileUri, persistFlags)
+        }
+
+        val size = resolveFileSize(fileUri)
+        if (size != null && size <= 0L) {
+            showToast("Selected file is empty")
+            finish()
+            return
+        }
+        if (size != null && size > MAX_FILE_BYTES) {
+            showToast("Selected file is too large (max 50 MB)")
+            finish()
+            return
+        }
+
+        val displayName = resolveDisplayName(fileUri)
+        val sourceFile = copyUriToWorkingFile(fileUri, displayName)
+        if (sourceFile == null) {
+            showToast("Cannot access selected file")
+            finish()
+            return
+        }
+
+        workingSourceFile = sourceFile
+        encryptAndShareFile(sourceFile.absolutePath, recipient)
+    }
+
+    private fun encryptAndShareFile(sourceFilePath: String, recipient: NativeContact) {
+        val channel = methodChannel
+        if (channel == null) {
+            showToast("Keyboard channel unavailable")
+            finish()
+            return
+        }
+
+        showProgress("Encrypting file for ${recipient.name}...")
+
         val args = mapOf(
-            "sourceFilePath" to filePath,
-            "recipientKey" to selectedRecipientKey!!
+            "sourceFilePath" to sourceFilePath,
+            "recipientKey" to recipient.publicKey,
         )
-        
-        methodChannel?.invokeMethod("encryptFile", args, object : MethodChannel.Result {
+
+        channel.invokeMethod("encryptFile", args, object : MethodChannel.Result {
             override fun success(result: Any?) {
-                val map = result as? Map<String, Any>
-                if (map?.get("success") == true) {
-                    val encryptedFilePath = map["encryptedFilePath"] as? String
-                    if (encryptedFilePath != null) {
-                        shareEncryptedFile(encryptedFilePath)
-                    } else {
-                        Toast.makeText(
-                            this@FilePickerHelperActivity,
-                            "Encryption failed: no output path",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        finish()
-                    }
-                } else {
-                    val error = map?.get("error") as? String ?: "Unknown error"
-                    Toast.makeText(
-                        this@FilePickerHelperActivity,
-                        "Encryption failed: $error",
-                        Toast.LENGTH_LONG
-                    ).show()
+                hideProgress()
+                val map = result as? Map<*, *>
+                if (map == null) {
+                    showToast("Encryption failed: invalid response")
                     finish()
+                    return
                 }
+
+                val success = map["success"] == true
+                if (!success) {
+                    val error = map["error"] as? String ?: "Unknown error"
+                    showToast("Encryption failed: $error")
+                    finish()
+                    return
+                }
+
+                val encryptedFilePath = map["encryptedFilePath"] as? String
+                if (encryptedFilePath.isNullOrBlank()) {
+                    showToast("Encryption failed: no output file")
+                    finish()
+                    return
+                }
+
+                launchShareSheet(encryptedFilePath, recipient)
             }
-            
+
             override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {
-                Log.e(TAG, "Error encrypting file: $errorMessage")
-                Toast.makeText(
-                    this@FilePickerHelperActivity,
-                    "Error: $errorMessage",
-                    Toast.LENGTH_LONG
-                ).show()
+                hideProgress()
+                Log.e(TAG, "encryptFile error: $errorCode $errorMessage")
+                showToast(errorMessage ?: "Encryption channel error")
                 finish()
             }
-            
+
             override fun notImplemented() {
-                Toast.makeText(
-                    this@FilePickerHelperActivity,
-                    "Encryption not available",
-                    Toast.LENGTH_SHORT
-                ).show()
+                hideProgress()
+                showToast("File encryption method unavailable")
                 finish()
             }
         })
     }
-    
-    private fun shareEncryptedFile(filePath: String) {
+
+    private fun launchShareSheet(encryptedFilePath: String, recipient: NativeContact) {
         try {
-            val file = java.io.File(filePath)
-            val uri = androidx.core.content.FileProvider.getUriForFile(
+            val file = File(encryptedFilePath)
+            if (!file.exists()) {
+                showToast("Encrypted file missing")
+                finish()
+                return
+            }
+
+            val uri = FileProvider.getUriForFile(
                 this,
                 "${packageName}.fileprovider",
-                file
+                file,
             )
-            
+
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "application/e2e"
+                type = "application/octet-stream"
                 putExtra(Intent.EXTRA_STREAM, uri)
                 putExtra(Intent.EXTRA_SUBJECT, "Encrypted File")
-                putExtra(Intent.EXTRA_TEXT, "Encrypted for ${selectedRecipientName}")
+                putExtra(Intent.EXTRA_TEXT, "Encrypted for ${recipient.name}")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                clipData = ClipData.newUri(contentResolver, "encrypted_file", uri)
             }
-            
-            startActivity(Intent.createChooser(shareIntent, "Share encrypted file"))
-            
-            Toast.makeText(
-                this,
-                "✓ File encrypted for ${selectedRecipientName}",
-                Toast.LENGTH_SHORT
-            ).show()
-            
-            // Finish after a short delay to allow share sheet to open
-            window.decorView.postDelayed({ finish() }, 500)
-            
+
+            val chooser = Intent.createChooser(shareIntent, "Share encrypted file")
+            startActivity(chooser)
+            showToast("Encrypted file ready to share")
+            finish()
         } catch (e: Exception) {
             Log.e(TAG, "Error sharing file", e)
-            Toast.makeText(this, "Error sharing: ${e.message}", Toast.LENGTH_LONG).show()
+            showToast("Error opening share sheet")
             finish()
         }
     }
-    
-    private fun getPathFromUri(uri: Uri): String? {
+
+    private fun showProgress(message: String) {
+        hideProgress()
+        val progress = android.widget.ProgressBar(this).apply {
+            isIndeterminate = true
+        }
+        progressDialog = AlertDialog.Builder(this)
+            .setTitle("Encrypting")
+            .setMessage(message)
+            .setView(progress)
+            .setCancelable(false)
+            .show()
+    }
+
+    private fun hideProgress() {
+        progressDialog?.dismiss()
+        progressDialog = null
+    }
+
+    private fun resolveDisplayName(uri: Uri): String {
+        val fallback = "attachment_${System.currentTimeMillis()}"
+        return runCatching {
+            contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                val idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                if (idx >= 0 && cursor.moveToFirst()) {
+                    sanitizeFileName(cursor.getString(idx))
+                } else fallback
+            } ?: fallback
+        }.getOrElse { fallback }
+    }
+
+    private fun resolveFileSize(uri: Uri): Long? {
+        return runCatching {
+            contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                val idx = cursor.getColumnIndex(android.provider.OpenableColumns.SIZE)
+                if (idx >= 0 && cursor.moveToFirst()) cursor.getLong(idx) else null
+            }
+        }.getOrNull()
+    }
+
+    private fun copyUriToWorkingFile(uri: Uri, displayName: String): File? {
         return try {
-            // Copy URI content to cache file
-            val cursor = contentResolver.query(uri, null, null, null, null)
-            var fileName = "temp_file"
-            
-            cursor?.use {
-                if (it.moveToFirst()) {
-                    val columnIndex = it.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-                    if (columnIndex >= 0) {
-                        fileName = it.getString(columnIndex)
-                    }
-                }
-            }
-            
-            val cacheFile = java.io.File(cacheDir, fileName)
+            val workDir = File(cacheDir, "ime_attach").apply { mkdirs() }
+            val randomTag = UUID.randomUUID().toString().replace("-", "")
+            val target = File(workDir, "${randomTag}_${displayName}")
+
             contentResolver.openInputStream(uri)?.use { input ->
-                cacheFile.outputStream().use { output ->
+                FileOutputStream(target).use { output ->
                     input.copyTo(output)
+                    output.flush()
                 }
             }
-            
-            cacheFile.absolutePath
+
+            if (!target.exists() || target.length() <= 0L) null else target
         } catch (e: Exception) {
-            Log.e(TAG, "Error getting file path", e)
+            Log.e(TAG, "Failed to copy uri to working file", e)
             null
         }
+    }
+
+    private fun sanitizeFileName(rawName: String?): String {
+        val fallback = "attachment_${System.currentTimeMillis()}"
+        if (rawName.isNullOrBlank()) return fallback
+        return rawName
+            .trim()
+            .replace(Regex("[^a-zA-Z0-9._-]"), "_")
+            .take(80)
+            .ifBlank { fallback }
+    }
+
+    private fun showToast(message: String) {
+        android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_SHORT).show()
     }
 }

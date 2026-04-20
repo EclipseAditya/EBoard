@@ -1,8 +1,10 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:path/path.dart' as path;
 import '../../core/di/providers.dart';
 import '../../core/data/contacts_store.dart';
 import '../contacts/contacts_page.dart';
@@ -10,11 +12,13 @@ import '../contacts/contacts_page.dart';
 class EncryptFilePage extends ConsumerStatefulWidget {
   final String? sharedFilePath;
   final bool autoEncrypt; // Auto-encrypt and share after recipient selection
+  final bool autoPickFile; // Auto-open file picker on page launch
   
   const EncryptFilePage({
     super.key,
     this.sharedFilePath,
     this.autoEncrypt = false,
+    this.autoPickFile = false,
   });
 
   @override
@@ -34,6 +38,13 @@ class _EncryptFilePageState extends ConsumerState<EncryptFilePage> {
     if (widget.sharedFilePath != null) {
       _selectedFilePath = widget.sharedFilePath;
     }
+
+    if (widget.autoPickFile && widget.sharedFilePath == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _pickFile();
+      });
+    }
+
     // If launched in auto-encrypt mode, immediately show contacts picker
     if (widget.autoEncrypt) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -65,13 +76,30 @@ class _EncryptFilePageState extends ConsumerState<EncryptFilePage> {
   }
 
   Future<void> _pickFile() async {
-    // For now, we'll use the share intent to receive files
-    // In production, you can add file_picker package
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Use "Share to Key Manager" from your file manager to select a file'),
-      ),
-    );
+    try {
+      final picked = await FilePicker.platform.pickFiles(
+        allowMultiple: false,
+        withData: false,
+        lockParentWindow: true,
+      );
+
+      if (picked == null || picked.files.isEmpty) {
+        return;
+      }
+
+      final filePath = picked.files.single.path;
+      if (filePath == null || filePath.isEmpty) {
+        setState(() => _error = 'Selected file is not accessible from app storage');
+        return;
+      }
+
+      setState(() {
+        _selectedFilePath = filePath;
+        _error = null;
+      });
+    } catch (e) {
+      setState(() => _error = 'Failed to pick file: $e');
+    }
   }
 
   Future<void> _encryptFile() async {
@@ -217,7 +245,7 @@ class _EncryptFilePageState extends ConsumerState<EncryptFilePage> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      _selectedFilePath!.split('/').last,
+                                      path.basename(_selectedFilePath!),
                                       style: const TextStyle(fontWeight: FontWeight.bold),
                                     ),
                                     const SizedBox(height: 4),
@@ -251,6 +279,14 @@ class _EncryptFilePageState extends ConsumerState<EncryptFilePage> {
                             onPressed: _pickFile,
                             icon: const Icon(Icons.folder_open),
                             label: const Text('Select File'),
+                          ),
+                        ],
+                        if (_selectedFilePath != null) ...[
+                          const SizedBox(height: 8),
+                          OutlinedButton.icon(
+                            onPressed: _pickFile,
+                            icon: const Icon(Icons.edit),
+                            label: const Text('Change File'),
                           ),
                         ],
                       ],

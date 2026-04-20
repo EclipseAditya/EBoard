@@ -66,7 +66,7 @@ class KeyboardBridge {
   
   Future<Map<String, dynamic>> _handleDecrypt(dynamic args) async {
     final map = args as Map;
-    final encrypted = map['encrypted'] as String;
+    final encrypted = (map['encrypted'] ?? map['envelope']) as String;
     
     try {
       final plaintext = await _envelopeService.decryptText(envelope: encrypted);

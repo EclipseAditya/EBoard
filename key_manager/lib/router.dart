@@ -32,6 +32,7 @@ final appRouter = GoRouter(
             final extra = state.extra;
             String? filePath;
             bool autoEncrypt = false;
+            bool autoPickFile = false;
             
             if (extra is String) {
               // Direct file path (from home page navigation)
@@ -40,6 +41,7 @@ final appRouter = GoRouter(
               // From share intent with auto-encrypt flag
               filePath = extra['path'] as String?;
               autoEncrypt = extra['autoEncrypt'] as bool? ?? false;
+              autoPickFile = extra['autoPickFile'] as bool? ?? false;
             } else {
               // Fallback to query parameter
               filePath = state.uri.queryParameters['file'];
@@ -48,6 +50,7 @@ final appRouter = GoRouter(
             return EncryptFilePage(
               sharedFilePath: filePath,
               autoEncrypt: autoEncrypt,
+              autoPickFile: autoPickFile,
             );
           },
         ),

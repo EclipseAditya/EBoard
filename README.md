@@ -15,7 +15,6 @@ A Flutter-based end-to-end encrypted messaging key manager with an integrated An
 ### Android Keyboard Integration
 - **Dual-mode keyboard**: E2E encryption mode + Normal typing mode
 - **Modern UI**: Rounded keys, haptic feedback, professional dark theme
-- **Clipboard operations**: Quick encrypt/decrypt from clipboard
 - **Direct encryption**: Type and encrypt messages in-place
 - **Normal keyboard features**: Auto-capitalization, double-space period
 - **Seamless integration**: Works in any Android app
@@ -127,7 +126,7 @@ flutter test --coverage
 - [x] Message encryption/decryption
 - [x] QR code key exchange
 - [x] Backup/restore
-- [x] Android keyboard Phase 1 (clipboard operations)
+- [x] Android keyboard Phase 1 (IME integration)
 - [x] Keyboard Phase 2 (full QWERTY + E2E toggle)
 - [x] Modern keyboard UI
 

@@ -1,0 +1,9 @@
+
+===== LOGCAT SESSION START device=emulator-5554 time=2026-04-19T11:53:57.5060017+05:30 packageHint=com.example.key_manager =====
+--------- beginning of events
+04-19 11:29:19.998   313   313 I auditd  : SELinux: Loaded service context from:
+04-19 11:29:19.998   313   313 I auditd  : 		/system/etc/selinux/plat_service_contexts
+04-19 11:29:19.999   313   313 I auditd  : 		/system_ext/etc/selinux/system_ext_service_contexts
+04-19 11:29:19.999   313   313 I auditd  : 		/product/etc/selinux/product_service_contexts
+04-19 11:29:20.001   313   313 I auditd  : 		/vendor/etc/selinux/vendor_service_contexts
+-----

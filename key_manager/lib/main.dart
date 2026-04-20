@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
+import 'package:flutter/services.dart';
 import 'router.dart';
 import 'core/platform/keyboard_bridge.dart';
 
@@ -17,6 +18,8 @@ class KeyManagerApp extends ConsumerStatefulWidget {
 }
 
 class _KeyManagerAppState extends ConsumerState<KeyManagerApp> {
+  static const MethodChannel _launchChannel = MethodChannel('com.example.key_manager/launch');
+
   @override
   void initState() {
     super.initState();
@@ -24,7 +27,31 @@ class _KeyManagerAppState extends ConsumerState<KeyManagerApp> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(keyboardBridgeProvider).setupHandlers();
       _setupSharingIntentListener();
+      _handlePendingLaunchAction();
     });
+  }
+
+  Future<void> _handlePendingLaunchAction() async {
+    try {
+      final result = await _launchChannel.invokeMethod<dynamic>('getAndClearPendingAction');
+      final map = result is Map ? Map<String, dynamic>.from(result as Map) : null;
+      if (map == null) return;
+
+      final action = map['action'] as String?;
+      if (action == 'open_encrypt_file') {
+        final autoPickFile = map['autoPickFile'] as bool? ?? false;
+        final autoEncrypt = map['autoEncrypt'] as bool? ?? false;
+
+        Future.delayed(const Duration(milliseconds: 150), () {
+          appRouter.go('/encrypt-file', extra: {
+            'autoPickFile': autoPickFile,
+            'autoEncrypt': autoEncrypt,
+          });
+        });
+      }
+    } catch (e) {
+      debugPrint('Launch action handling error: $e');
+    }
   }
 
   void _setupSharingIntentListener() {

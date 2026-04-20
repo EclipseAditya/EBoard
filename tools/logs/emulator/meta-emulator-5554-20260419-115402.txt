@@ -1,0 +1,4 @@
+SessionStart=20260419-115402
+Device=emulator-5554
+PackageName=com.example.key_manager
+HostTime=2026-04-19T11:54:02.6247252+05:30

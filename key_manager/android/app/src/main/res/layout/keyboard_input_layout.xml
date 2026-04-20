@@ -41,16 +41,15 @@
                 android:layout_marginEnd="8dp"
                 android:checked="true" />
 
-            <!-- Quick Action Buttons -->
             <Button
                 android:id="@+id/btn_encrypt_clipboard"
                 android:layout_width="wrap_content"
                 android:layout_height="32dp"
                 android:minWidth="0dp"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
-                android:text="🔒"
-                android:textSize="16sp"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:text="ENC"
+                android:textSize="11sp"
                 android:background="@drawable/button_outline"
                 android:textColor="@color/compose_text_dark"
                 android:layout_marginEnd="4dp" />
@@ -60,10 +59,10 @@
                 android:layout_width="wrap_content"
                 android:layout_height="32dp"
                 android:minWidth="0dp"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
-                android:text="🔓"
-                android:textSize="16sp"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:text="DEC"
+                android:textSize="11sp"
                 android:background="@drawable/button_outline"
                 android:textColor="@color/compose_text_dark"
                 android:layout_marginEnd="4dp" />
@@ -308,6 +307,159 @@
             android:layout_width="match_parent"
             android:layout_height="48dp"
             android:text="Cancel"
+            android:textColor="#FFFFFF"
+            android:textAllCaps="false"
+            android:background="#CC333333" />
+    </LinearLayout>
+
+    <!-- Clipboard feature window: read-only output and explicit copy action -->
+    <LinearLayout
+        android:id="@+id/clipboard_result_panel"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:background="#EA111111"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Clipboard Actions"
+            android:textColor="#FFFFFF"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingTop="12dp"
+            android:paddingBottom="8dp"
+            android:background="#CC1565C0" />
+
+        <TextView
+            android:id="@+id/clipboard_status_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text=""
+            android:textColor="#A5D6A7"
+            android:textSize="13sp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingTop="10dp"
+            android:paddingBottom="8dp" />
+
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:fillViewport="true"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="12dp">
+
+            <TextView
+                android:id="@+id/clipboard_result_text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text=""
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:background="#CC000000"
+                android:padding="12dp"
+                android:textIsSelectable="true" />
+        </ScrollView>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btn_copy_clipboard_result"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:text="Copy"
+                android:textColor="#FFFFFF"
+                android:textAllCaps="false"
+                android:background="#CC2E7D32" />
+
+            <Button
+                android:id="@+id/btn_close_clipboard_result"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:text="Close"
+                android:textColor="#FFFFFF"
+                android:textAllCaps="false"
+                android:background="#CC333333" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Attach-file flow panel: shows progress/status in IME after file pick -->
+    <LinearLayout
+        android:id="@+id/attach_result_panel"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:background="#EA111111"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Attach Encrypted File"
+            android:textColor="#FFFFFF"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingTop="12dp"
+            android:paddingBottom="8dp"
+            android:background="#CC455A64" />
+
+        <TextView
+            android:id="@+id/attach_status_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text=""
+            android:textColor="#A5D6A7"
+            android:textSize="13sp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingTop="12dp"
+            android:paddingBottom="4dp" />
+
+        <TextView
+            android:id="@+id/attach_detail_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text=""
+            android:textColor="#FFFFFF"
+            android:textSize="13sp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingTop="2dp"
+            android:paddingBottom="8dp" />
+
+        <ProgressBar
+            android:id="@+id/attach_progress_bar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:indeterminate="true"
+            android:visibility="gone"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="16dp" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <Button
+            android:id="@+id/btn_close_attach_result"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:text="Close"
             android:textColor="#FFFFFF"
             android:textAllCaps="false"
             android:background="#CC333333" />
